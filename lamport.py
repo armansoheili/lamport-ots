@@ -77,6 +77,43 @@ def verify(pk, message: bytes, sig):
     return all(_sha256(sig[i]) == pk[i][bits[i]] for i in range(N))
 
 
+def public_key_fingerprint(pk) -> str:
+    """Short identifier for a public key: SHA-256 of all 512 public values.
+
+    Handy for comparing keys out of band without exchanging the full
+    16 KiB public key. Deterministic for a given key, different keys
+    (with overwhelming probability) give different fingerprints.
+
+    >>> sk, pk = gen_keypair(random.Random(3))
+    >>> fp = public_key_fingerprint(pk)
+    >>> len(fp), fp == public_key_fingerprint(pk)
+    (64, True)
+    >>> _, other_pk = gen_keypair(random.Random(4))
+    >>> fp == public_key_fingerprint(other_pk)
+    False
+    """
+    if len(pk) != N:
+        raise ValueError("public key must have 256 positions")
+    digest = hashlib.sha256()
+    for pair in pk:
+        for value in pair:
+            digest.update(value)
+    return digest.hexdigest()
+
+
+def key_sizes() -> dict:
+    """Byte sizes of the Lamport objects at N=256 (why keys are huge).
+
+    >>> key_sizes()
+    {'secret_key': 16384, 'public_key': 16384, 'signature': 8192}
+    """
+    return {
+        "secret_key": 2 * N * SECRET_LEN,
+        "public_key": 2 * N * SECRET_LEN,
+        "signature": N * SECRET_LEN,
+    }
+
+
 def leakage_demo(rng_seed=7):
     """Sign TWO messages with the same key and show how much secret leaks.
 
